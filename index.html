@@ -111,7 +111,70 @@ const p=document.getElementById('progress');addEventListener('scroll',()=>{const
 
 const romaCarousel=document.getElementById('romaCarousel');if(romaCarousel){const slides=[...romaCarousel.querySelectorAll('.roma-slide')];const count=document.getElementById('romaCount');const caption=document.getElementById('romaCaption');let romaIndex=0;const renderRoma=()=>{slides.forEach((el,i)=>{el.classList.remove('active','next','next2');const d=(i-romaIndex+slides.length)%slides.length;if(d===0)el.classList.add('active');else if(d===1)el.classList.add('next');else if(d===2)el.classList.add('next2');});count.textContent=romaIndex+1;caption.textContent=slides[romaIndex].dataset.caption||'';};const nextRoma=()=>{romaIndex=(romaIndex+1)%slides.length;renderRoma();};renderRoma();romaCarousel.addEventListener('click',nextRoma);romaCarousel.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextRoma()}});}
 
-const officialDate=document.getElementById('officialDate');if(officialDate){let datePlayed=false;const parts=[...officialDate.querySelectorAll('.date-part')];const infinity=document.getElementById('infinitySpin');const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;const playDate=()=>{if(datePlayed)return;datePlayed=true;if(reduce){parts.forEach(x=>x.textContent=x.dataset.final);officialDate.classList.add('date-done');return;}officialDate.classList.add('date-running');let ticks=0;const maxTicks=34;const timer=setInterval(()=>{ticks++;parts.forEach((el,i)=>{const fin=el.dataset.final;const len=fin.length;let v='';for(let j=0;j<len;j++)v+=Math.floor(Math.random()*10);el.textContent=v;el.style.transform='rotateX('+(Math.random()*90-45)+'deg) rotateZ('+(Math.random()*8-4)+'deg) scale('+(0.96+Math.random()*.1)+')';});if(ticks>=maxTicks){clearInterval(timer);parts.forEach(el=>{el.textContent=el.dataset.final;el.style.transform='';});officialDate.classList.remove('date-running');requestAnimationFrame(()=>officialDate.classList.add('date-done'));}},72);};const dateObserver=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&e.intersectionRatio>.42){playDate();dateObserver.disconnect();}}),{threshold:[.42]});dateObserver.observe(officialDate);}
+// Date interaction: viewport-centre trigger works on iPhone / short screens.
+const officialDate=document.getElementById('officialDate');
+if(officialDate){
+  const parts=[...officialDate.querySelectorAll('.date-part')];
+  const stage=officialDate.querySelector('.date-stage');
+  const reduce=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let running=false, played=false, tickTimer=null, lastInZone=false;
+  function resetDate(){
+    clearInterval(tickTimer);
+    officialDate.classList.remove('date-running','date-done');
+    parts.forEach(el=>{el.textContent='0'.repeat(el.dataset.final.length);el.style.transform='';});
+    // Ensures CSS animation restarts on every manual replay.
+    void officialDate.offsetWidth;
+  }
+  function playDate(){
+    if(running)return;
+    running=true;played=true;resetDate();
+    if(reduce){
+      parts.forEach(el=>el.textContent=el.dataset.final);
+      officialDate.classList.add('date-done');
+      running=false;return;
+    }
+    officialDate.classList.add('date-running');
+    let ticks=0;
+    tickTimer=setInterval(()=>{
+      ticks++;
+      parts.forEach(el=>{
+        let value='';for(let i=0;i<el.dataset.final.length;i++)value+=Math.floor(Math.random()*10);
+        el.textContent=value;
+      });
+      if(ticks>=38){
+        clearInterval(tickTimer);tickTimer=null;
+        parts.forEach(el=>{el.textContent=el.dataset.final;el.style.transform='';});
+        officialDate.classList.remove('date-running');
+        requestAnimationFrame(()=>{
+          officialDate.classList.add('date-done');
+          running=false;
+        });
+      }
+    },65);
+  }
+  // Check the DATE itself, not the whole dark section: section visibility can be
+  // too low for an IntersectionObserver threshold on mobile Safari.
+  function checkDateVisibility(){
+    if(!stage)return;
+    const r=stage.getBoundingClientRect();
+    const vh=window.innerHeight || document.documentElement.clientHeight;
+    const inZone=r.top < vh*.80 && r.bottom > vh*.18;
+    if(inZone && !lastInZone && !played)playDate();
+    lastInZone=inZone;
+  }
+  if(stage){
+    stage.style.cursor='pointer';
+    stage.setAttribute('role','button');
+    stage.setAttribute('tabindex','0');
+    stage.setAttribute('aria-label','Repetir la animación de nuestra fecha, 27 de octubre de 2024');
+    stage.addEventListener('click',()=>{if(!running)playDate();});
+    stage.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!running)playDate();}});
+  }
+  window.addEventListener('scroll',checkDateVisibility,{passive:true});
+  window.addEventListener('resize',checkDateVisibility,{passive:true});
+  window.addEventListener('pageshow',checkDateVisibility);
+  requestAnimationFrame(checkDateVisibility);
+}
 
 // Fire dart once AFTER the Huelves block is fully visible
 (()=>{
